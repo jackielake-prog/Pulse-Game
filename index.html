@@ -4,27 +4,35 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <style>
 body{margin:0;background:#02051f;color:white;font-family:Arial;overflow:hidden}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2}
-h1{font-size:70px;color:#79f4ff}
-button{font-size:35px;padding:25px 70px;border-radius:60px;border:0;background:#79f4ff}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2;text-align:center}
+h1{font-size:70px;color:#79f4ff;margin:0}
+button{font-size:32px;padding:22px 60px;border-radius:60px;border:0;background:#79f4ff;font-weight:bold}
 canvas{display:block}
-#score{position:fixed;top:40px;width:100%;text-align:center;font-size:30px;display:none}
+#score{position:fixed;top:35px;width:100%;text-align:center;font-size:28px;display:none}
+#energyBox{position:fixed;top:75px;left:10%;width:80%;height:16px;border:2px solid #79f4ff;border-radius:20px;display:none}
+#energyBar{height:100%;width:100%;background:#79f4ff;border-radius:20px}
 </style>
 </head>
 <body>
 
 <div id="score">0</div>
+<div id="energyBox"><div id="energyBar"></div></div>
+
 <div id="menu">
 <h1>PULSE</h1>
-<p>Tap anywhere to play</p>
+<p>Tap to play<br>Click green orbs for energy</p>
 <button>PLAY</button>
 </div>
+
 <canvas id="c"></canvas>
 
 <script>
 let c=document.getElementById("c"),x=c.getContext("2d");
 let menu=document.getElementById("menu"),scoreBox=document.getElementById("score");
-let W,H,CX,CY,run=false,score=0,enemies=[],waves=[],spawn=0;
+let energyBox=document.getElementById("energyBox"),energyBar=document.getElementById("energyBar");
+
+let W,H,CX,CY,run=false,score=0,enemies=[],waves=[],orbs=[];
+let spawn=0,orbSpawn=0,energy=5,maxEnergy=5,recharge=0;
 
 function size(){W=c.width=innerWidth;H=c.height=innerHeight;CX=W/2;CY=H/2}
 size(); addEventListener("resize",size);
@@ -33,16 +41,41 @@ function start(){
 if(run)return;
 menu.style.display="none";
 scoreBox.style.display="block";
-run=true; score=0; enemies=[]; waves=[];
+energyBox.style.display="block";
+run=true; score=0; enemies=[]; waves=[]; orbs=[];
+spawn=0; orbSpawn=0; energy=5; recharge=0;
 loop();
 }
 
-document.body.addEventListener("click",start);
-document.body.addEventListener("touchend",function(e){e.preventDefault();start();},{passive:false});
+document.body.addEventListener("click",handleClick);
+document.body.addEventListener("touchstart",function(e){
+e.preventDefault();
+let t=e.touches[0];
+handleTap(t.clientX,t.clientY);
+},{passive:false});
 
-function wave(){if(run)waves.push({r:10,a:1})}
-document.body.addEventListener("touchstart",function(e){e.preventDefault();wave()},{passive:false});
-document.body.addEventListener("mousedown",wave);
+function handleClick(e){
+handleTap(e.clientX,e.clientY);
+}
+
+function handleTap(tx,ty){
+if(!run){start();return;}
+
+for(let i=orbs.length-1;i>=0;i--){
+let o=orbs[i];
+let d=Math.hypot(tx-o.x,ty-o.y);
+if(d<35){
+energy=Math.min(maxEnergy,energy+1.5);
+orbs.splice(i,1);
+return;
+}
+}
+
+if(energy>=1){
+energy-=1;
+waves.push({r:10,a:1});
+}
+}
 
 function enemy(){
 let s=Math.floor(Math.random()*4),ex,ey;
@@ -50,36 +83,112 @@ if(s==0){ex=Math.random()*W;ey=-20}
 if(s==1){ex=W+20;ey=Math.random()*H}
 if(s==2){ex=Math.random()*W;ey=H+20}
 if(s==3){ex=-20;ey=Math.random()*H}
-enemies.push({x:ex,y:ey,v:1+score/300});
+enemies.push({x:ex,y:ey,v:1.1+score/220});
+}
+
+function orb(){
+orbs.push({
+x:60+Math.random()*(W-120),
+y:130+Math.random()*(H-220),
+life:500
+});
+}
+
+function gameOver(){
+run=false;
+menu.style.display="flex";
+menu.querySelector("p").innerHTML="Game Over<br>Score : "+Math.floor(score)+"<br>Tap to replay";
+scoreBox.style.display="none";
+energyBox.style.display="none";
 }
 
 function loop(){
 if(!run)return;
+
 x.clearRect(0,0,W,H);
 x.fillStyle="#02051f";x.fillRect(0,0,W,H);
-score+=0.1;scoreBox.innerHTML=Math.floor(score);
 
-spawn++;if(spawn>35){enemy();spawn=0}
+score+=0.08;
+scoreBox.innerHTML=Math.floor(score);
 
-x.fillStyle="#79f4ff";x.beginPath();x.arc(CX,CY,25,0,7);x.fill();
+recharge++;
+if(recharge>90){
+energy=Math.min(maxEnergy,energy+0.4);
+recharge=0;
+}
+
+energyBar.style.width=(energy/maxEnergy*100)+"%";
+
+spawn++;
+if(spawn>Math.max(16,38-score/80)){
+enemy();spawn=0;
+}
+
+orbSpawn++;
+if(orbSpawn>260){
+orb();
+orbSpawn=0;
+}
+
+x.fillStyle="#79f4ff";
+x.beginPath();x.arc(CX,CY,25,0,7);x.fill();
+
+for(let i=orbs.length-1;i>=0;i--){
+let o=orbs[i];
+o.life--;
+
+x.fillStyle="#54ff8a";
+x.beginPath();x.arc(o.x,o.y,18,0,7);x.fill();
+
+x.strokeStyle="rgba(84,255,138,.4)";
+x.lineWidth=3;
+x.beginPath();x.arc(o.x,o.y,25,0,7);x.stroke();
+
+if(o.life<=0)orbs.splice(i,1);
+}
 
 for(let i=waves.length-1;i>=0;i--){
-let w=waves[i];w.r+=8;w.a-=0.02;
-x.strokeStyle="rgba(121,244,255,"+w.a+")";x.lineWidth=4;
+let w=waves[i];
+w.r+=8;
+w.a-=0.02;
+
+x.strokeStyle="rgba(121,244,255,"+w.a+")";
+x.lineWidth=4;
 x.beginPath();x.arc(CX,CY,w.r,0,7);x.stroke();
+
+for(let j=orbs.length-1;j>=0;j--){
+let o=orbs[j];
+let d=Math.hypot(CX-o.x,CY-o.y);
+if(Math.abs(d-w.r)<18){
+orbs.splice(j,1);
+energy=Math.max(0,energy-0.8);
+}
+}
+
 if(w.a<=0)waves.splice(i,1);
 }
 
 for(let i=enemies.length-1;i>=0;i--){
 let e=enemies[i],dx=CX-e.x,dy=CY-e.y,d=Math.hypot(dx,dy);
-e.x+=dx/d*e.v;e.y+=dy/d*e.v;
+e.x+=dx/d*e.v;
+e.y+=dy/d*e.v;
 
-for(let w of waves){if(Math.abs(d-w.r)<16){enemies.splice(i,1);score+=5;break}}
+for(let w of waves){
+if(Math.abs(d-w.r)<14){
+enemies.splice(i,1);
+score+=4;
+break;
+}
+}
+
 if(!enemies[i])continue;
 
-x.fillStyle="#ff4bd8";x.beginPath();x.arc(e.x,e.y,12,0,7);x.fill();
-if(d<30){run=false;menu.style.display="flex";menu.querySelector("p").innerHTML="Game Over - Tap to replay";scoreBox.style.display="none";return}
+x.fillStyle="#ff4bd8";
+x.beginPath();x.arc(e.x,e.y,12,0,7);x.fill();
+
+if(d<30){gameOver();return;}
 }
+
 requestAnimationFrame(loop);
 }
 </script>
