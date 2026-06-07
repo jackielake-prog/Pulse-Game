@@ -1,192 +1,210 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html>
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Pulse</title>
 <style>
-html, body {
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  background: #050510;
-  touch-action: manipulation;
-  font-family: Arial, sans-serif;
+html,body{
+margin:0;
+padding:0;
+overflow:hidden;
+background:#02051f;
+font-family:Arial,sans-serif;
+touch-action:none;
 }
-canvas {
-  display: block;
+canvas{
+display:block;
 }
-#menu, #gameOver {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  background: radial-gradient(circle, #101035, #050510);
-  z-index: 10;
+#menu,#gameover{
+position:fixed;
+inset:0;
+display:flex;
+flex-direction:column;
+justify-content:center;
+align-items:center;
+background:#02051f;
+color:white;
+z-index:10;
 }
-h1 {
-  font-size: 56px;
-  margin: 0 0 10px;
-  color: #7df9ff;
+#gameover{
+display:none;
 }
-button {
-  font-size: 24px;
-  padding: 16px 40px;
-  border: none;
-  border-radius: 40px;
-  background: #7df9ff;
-  color: #050510;
-  font-weight: bold;
+h1{
+font-size:70px;
+color:#72e8f0;
+margin:0;
 }
-#score {
-  position: fixed;
-  top: 30px;
-  width: 100%;
-  text-align: center;
-  color: white;
-  font-size: 26px;
-  z-index: 2;
+button{
+margin-top:20px;
+padding:20px 50px;
+font-size:30px;
+border:none;
+border-radius:40px;
+background:#72e8f0;
+font-weight:bold;
+}
+#score{
+position:fixed;
+top:40px;
+left:0;
+right:0;
+text-align:center;
+color:white;
+font-size:28px;
+z-index:5;
+display:none;
 }
 </style>
 </head>
 <body>
 <div id="score">0</div>
 <div id="menu">
-  <h1>PULSE</h1>
-  <p>Tap to survive</p>
-  <button onclick="startGame()">PLAY</button>
+<h1>PULSE</h1>
+<p>Tap to survive</p>
+<button id="playBtn">PLAY</button>
 </div>
-<div id="gameOver" style="display:none;">
-  <h1>GAME OVER</h1>
-  <p id="finalScore"></p>
-  <button onclick="startGame()">REPLAY</button>
+<div id="gameover">
+<h1>GAME OVER</h1>
+<p id="finalScore"></p>
+<button id="retryBtn">REPLAY</button>
 </div>
 <script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-const scoreEl = document.getElementById("score");
-const menu = document.getElementById("menu");
-const gameOver = document.getElementById("gameOver");
-const finalScore = document.getElementById("finalScore");
-let w, h, cx, cy;
-let running = false;
-let enemies = [];
-let pulses = [];
-let score = 0;
-let spawnTimer = 0;
-let difficulty = 1;
-let lastTime = 0;
-function resize() {
-  w = canvas.width = window.innerWidth;
-  h = canvas.height = window.innerHeight;
-  cx = w / 2;
-  cy = h / 2;
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const menu=document.getElementById("menu");
+const gameover=document.getElementById("gameover");
+const scoreEl=document.getElementById("score");
+const finalScore=document.getElementById("finalScore");
+let w,h,cx,cy;
+let running=false;
+let score=0;
+let enemies=[];
+let waves=[];
+function resize(){
+w=canvas.width=window.innerWidth;
+h=canvas.height=window.innerHeight;
+cx=w/2;
+cy=h/2;
 }
 resize();
-window.addEventListener("resize", resize);
-function startGame() {
-  enemies = [];
-  pulses = [];
-  score = 0;
-  spawnTimer = 0;
-  difficulty = 1;
-  running = true;
-  lastTime = performance.now();
-  menu.style.display = "none";
-  gameOver.style.display = "none";
-  requestAnimationFrame(loop);
+window.addEventListener("resize",resize);
+function startGame(){
+menu.style.display="none";
+gameover.style.display="none";
+scoreEl.style.display="block";
+score=0;
+enemies=[];
+waves=[];
+running=true;
+requestAnimationFrame(loop);
 }
-function createPulse() {
-  if (!running) return;
-  pulses.push({ r: 20, life: 1 });
+document.getElementById("playBtn").addEventListener("touchstart",function(e){
+e.preventDefault();
+startGame();
+});
+document.getElementById("playBtn").addEventListener("click",startGame);
+document.getElementById("retryBtn").addEventListener("touchstart",function(e){
+e.preventDefault();
+startGame();
+});
+document.getElementById("retryBtn").addEventListener("click",startGame);
+document.addEventListener("touchstart",function(e){
+if(!running) return;
+waves.push({
+r:10,
+life:1
+});
+},{passive:false});
+document.addEventListener("mousedown",function(){
+if(!running) return;
+waves.push({
+r:10,
+life:1
+});
+});
+function spawnEnemy(){
+let side=Math.floor(Math.random()*4);
+let x,y;
+if(side===0){
+x=Math.random()*w;
+y=-20;
 }
-document.addEventListener("touchstart", function(e) {
-  e.preventDefault();
-  createPulse();
-}, { passive: false });
-document.addEventListener("mousedown", createPulse);
-function spawnEnemy() {
-  const side = Math.floor(Math.random() * 4);
-  let x, y;
-  if (side === 0) { x = Math.random() * w; y = -20; }
-  if (side === 1) { x = w + 20; y = Math.random() * h; }
-  if (side === 2) { x = Math.random() * w; y = h + 20; }
-  if (side === 3) { x = -20; y = Math.random() * h; }
-  enemies.push({
-    x, y,
-    size: 10 + Math.random() * 10,
-    speed: 0.8 + difficulty * 0.25
-  });
+if(side===1){
+x=w+20;
+y=Math.random()*h;
 }
-function loop(time) {
-  if (!running) return;
-  const dt = (time - lastTime) / 16.67;
-  lastTime = time;
-  ctx.clearRect(0, 0, w, h);
-  score += 0.05 * dt;
-  difficulty += 0.0008 * dt;
-  scoreEl.textContent = Math.floor(score);
-  spawnTimer += dt;
-  if (spawnTimer > Math.max(12, 45 - difficulty * 4)) {
-    spawnEnemy();
-    spawnTimer = 0;
-  }
-  ctx.fillStyle = "#050510";
-  ctx.fillRect(0, 0, w, h);
-  ctx.beginPath();
-  ctx.arc(cx, cy, 26, 0, Math.PI * 2);
-  ctx.fillStyle = "#7df9ff";
-  ctx.shadowColor = "#7df9ff";
-  ctx.shadowBlur = 25;
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  for (let i = pulses.length - 1; i >= 0; i--) {
-    const p = pulses[i];
-    p.r += 9 * dt;
-    p.life -= 0.018 * dt;
-    ctx.beginPath();
-    ctx.arc(cx, cy, p.r, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(125,249,255,${p.life})`;
-    ctx.lineWidth = 5;
-    ctx.stroke();
-    if (p.life <= 0) pulses.splice(i, 1);
-  }
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i];
-    const dx = cx - e.x;
-    const dy = cy - e.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    e.x += (dx / dist) * e.speed * dt;
-    e.y += (dy / dist) * e.speed * dt;
-    for (const p of pulses) {
-      if (Math.abs(dist - p.r) < 18) {
-        enemies.splice(i, 1);
-        score += 5;
-        break;
-      }
-    }
-    if (!enemies[i]) continue;
-    ctx.beginPath();
-    ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
-    ctx.fillStyle = "#ff4fd8";
-    ctx.shadowColor = "#ff4fd8";
-    ctx.shadowBlur = 15;
-    ctx.fill();
-    ctx.shadowBlur = 0;
-    if (dist < 34) {
-      endGame();
-      return;
-    }
-  }
-  requestAnimationFrame(loop);
+if(side===2){
+x=Math.random()*w;
+y=h+20;
 }
-function endGame() {
-  running = false;
-  finalScore.textContent = "Score : " + Math.floor(score);
-  gameOver.style.display = "flex";
+if(side===3){
+x=-20;
+y=Math.random()*h;
+}
+enemies.push({
+x,
+y,
+size:12,
+speed:1+score/200
+});
+}
+let spawn=0;
+function loop(){
+if(!running) return;
+ctx.clearRect(0,0,w,h);
+score+=0.1;
+scoreEl.innerHTML=Math.floor(score);
+spawn++;
+if(spawn>30){
+spawnEnemy();
+spawn=0;
+}
+ctx.beginPath();
+ctx.arc(cx,cy,25,0,Math.PI*2);
+ctx.fillStyle="#72e8f0";
+ctx.fill();
+for(let i=waves.length-1;i>=0;i--){
+waves[i].r+=8;
+waves[i].life-=0.02;
+ctx.beginPath();
+ctx.arc(cx,cy,waves[i].r,0,Math.PI*2);
+ctx.strokeStyle="rgba(114,232,240,"+waves[i].life+")";
+ctx.lineWidth=4;
+ctx.stroke();
+if(waves[i].life<=0){
+waves.splice(i,1);
+}
+}
+for(let i=enemies.length-1;i>=0;i--){
+let e=enemies[i];
+let dx=cx-e.x;
+let dy=cy-e.y;
+let dist=Math.sqrt(dx*dx+dy*dy);
+e.x+=(dx/dist)*e.speed;
+e.y+=(dy/dist)*e.speed;
+for(let wv of waves){
+if(Math.abs(dist-wv.r)<15){
+enemies.splice(i,1);
+score+=5;
+break;
+}
+}
+if(!enemies[i]) continue;
+ctx.beginPath();
+ctx.arc(e.x,e.y,e.size,0,Math.PI*2);
+ctx.fillStyle="#ff4bcf";
+ctx.fill();
+if(dist<30){
+running=false;
+finalScore.innerHTML=
+"Score : "+Math.floor(score);
+gameover.style.display="flex";
+scoreEl.style.display="none";
+return;
+}
+}
+requestAnimationFrame(loop);
 }
 </script>
 </body>
