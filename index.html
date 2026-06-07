@@ -1,208 +1,84 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Pulse</title>
 <style>
-html,body{
-margin:0;
-padding:0;
-overflow:hidden;
-background:#02051f;
-font-family:Arial,sans-serif;
-touch-action:none;
-}
-canvas{
-display:block;
-}
-#menu,#gameover{
-position:fixed;
-inset:0;
-display:flex;
-flex-direction:column;
-justify-content:center;
-align-items:center;
-background:#02051f;
-color:white;
-z-index:10;
-}
-#gameover{
-display:none;
-}
-h1{
-font-size:70px;
-color:#72e8f0;
-margin:0;
-}
-button{
-margin-top:20px;
-padding:20px 50px;
-font-size:30px;
-border:none;
-border-radius:40px;
-background:#72e8f0;
-font-weight:bold;
-}
-#score{
-position:fixed;
-top:40px;
-left:0;
-right:0;
-text-align:center;
-color:white;
-font-size:28px;
-z-index:5;
-display:none;
-}
+body{margin:0;background:#02051f;color:white;font-family:Arial;overflow:hidden}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:2}
+h1{font-size:70px;color:#79f4ff}
+button{font-size:35px;padding:25px 70px;border-radius:60px;border:0;background:#79f4ff}
+canvas{display:block}
+#score{position:fixed;top:40px;width:100%;text-align:center;font-size:30px;display:none}
 </style>
 </head>
 <body>
+
 <div id="score">0</div>
 <div id="menu">
 <h1>PULSE</h1>
-<p>Tap to survive</p>
-<button id="playBtn">PLAY</button>
+<p>Tap anywhere to play</p>
+<button>PLAY</button>
 </div>
-<div id="gameover">
-<h1>GAME OVER</h1>
-<p id="finalScore"></p>
-<button id="retryBtn">REPLAY</button>
-</div>
+<canvas id="c"></canvas>
+
 <script>
-const canvas=document.getElementById("game");
-const ctx=canvas.getContext("2d");
-const menu=document.getElementById("menu");
-const gameover=document.getElementById("gameover");
-const scoreEl=document.getElementById("score");
-const finalScore=document.getElementById("finalScore");
-let w,h,cx,cy;
-let running=false;
-let score=0;
-let enemies=[];
-let waves=[];
-function resize(){
-w=canvas.width=window.innerWidth;
-h=canvas.height=window.innerHeight;
-cx=w/2;
-cy=h/2;
-}
-resize();
-window.addEventListener("resize",resize);
-function startGame(){
+let c=document.getElementById("c"),x=c.getContext("2d");
+let menu=document.getElementById("menu"),scoreBox=document.getElementById("score");
+let W,H,CX,CY,run=false,score=0,enemies=[],waves=[],spawn=0;
+
+function size(){W=c.width=innerWidth;H=c.height=innerHeight;CX=W/2;CY=H/2}
+size(); addEventListener("resize",size);
+
+function start(){
+if(run)return;
 menu.style.display="none";
-gameover.style.display="none";
-scoreEl.style.display="block";
-score=0;
-enemies=[];
-waves=[];
-running=true;
-requestAnimationFrame(loop);
+scoreBox.style.display="block";
+run=true; score=0; enemies=[]; waves=[];
+loop();
 }
-document.getElementById("playBtn").addEventListener("touchstart",function(e){
-e.preventDefault();
-startGame();
-});
-document.getElementById("playBtn").addEventListener("click",startGame);
-document.getElementById("retryBtn").addEventListener("touchstart",function(e){
-e.preventDefault();
-startGame();
-});
-document.getElementById("retryBtn").addEventListener("click",startGame);
-document.addEventListener("touchstart",function(e){
-if(!running) return;
-waves.push({
-r:10,
-life:1
-});
-},{passive:false});
-document.addEventListener("mousedown",function(){
-if(!running) return;
-waves.push({
-r:10,
-life:1
-});
-});
-function spawnEnemy(){
-let side=Math.floor(Math.random()*4);
-let x,y;
-if(side===0){
-x=Math.random()*w;
-y=-20;
+
+document.body.addEventListener("click",start);
+document.body.addEventListener("touchend",function(e){e.preventDefault();start();},{passive:false});
+
+function wave(){if(run)waves.push({r:10,a:1})}
+document.body.addEventListener("touchstart",function(e){e.preventDefault();wave()},{passive:false});
+document.body.addEventListener("mousedown",wave);
+
+function enemy(){
+let s=Math.floor(Math.random()*4),ex,ey;
+if(s==0){ex=Math.random()*W;ey=-20}
+if(s==1){ex=W+20;ey=Math.random()*H}
+if(s==2){ex=Math.random()*W;ey=H+20}
+if(s==3){ex=-20;ey=Math.random()*H}
+enemies.push({x:ex,y:ey,v:1+score/300});
 }
-if(side===1){
-x=w+20;
-y=Math.random()*h;
-}
-if(side===2){
-x=Math.random()*w;
-y=h+20;
-}
-if(side===3){
-x=-20;
-y=Math.random()*h;
-}
-enemies.push({
-x,
-y,
-size:12,
-speed:1+score/200
-});
-}
-let spawn=0;
+
 function loop(){
-if(!running) return;
-ctx.clearRect(0,0,w,h);
-score+=0.1;
-scoreEl.innerHTML=Math.floor(score);
-spawn++;
-if(spawn>30){
-spawnEnemy();
-spawn=0;
-}
-ctx.beginPath();
-ctx.arc(cx,cy,25,0,Math.PI*2);
-ctx.fillStyle="#72e8f0";
-ctx.fill();
+if(!run)return;
+x.clearRect(0,0,W,H);
+x.fillStyle="#02051f";x.fillRect(0,0,W,H);
+score+=0.1;scoreBox.innerHTML=Math.floor(score);
+
+spawn++;if(spawn>35){enemy();spawn=0}
+
+x.fillStyle="#79f4ff";x.beginPath();x.arc(CX,CY,25,0,7);x.fill();
+
 for(let i=waves.length-1;i>=0;i--){
-waves[i].r+=8;
-waves[i].life-=0.02;
-ctx.beginPath();
-ctx.arc(cx,cy,waves[i].r,0,Math.PI*2);
-ctx.strokeStyle="rgba(114,232,240,"+waves[i].life+")";
-ctx.lineWidth=4;
-ctx.stroke();
-if(waves[i].life<=0){
-waves.splice(i,1);
+let w=waves[i];w.r+=8;w.a-=0.02;
+x.strokeStyle="rgba(121,244,255,"+w.a+")";x.lineWidth=4;
+x.beginPath();x.arc(CX,CY,w.r,0,7);x.stroke();
+if(w.a<=0)waves.splice(i,1);
 }
-}
+
 for(let i=enemies.length-1;i>=0;i--){
-let e=enemies[i];
-let dx=cx-e.x;
-let dy=cy-e.y;
-let dist=Math.sqrt(dx*dx+dy*dy);
-e.x+=(dx/dist)*e.speed;
-e.y+=(dy/dist)*e.speed;
-for(let wv of waves){
-if(Math.abs(dist-wv.r)<15){
-enemies.splice(i,1);
-score+=5;
-break;
-}
-}
-if(!enemies[i]) continue;
-ctx.beginPath();
-ctx.arc(e.x,e.y,e.size,0,Math.PI*2);
-ctx.fillStyle="#ff4bcf";
-ctx.fill();
-if(dist<30){
-running=false;
-finalScore.innerHTML=
-"Score : "+Math.floor(score);
-gameover.style.display="flex";
-scoreEl.style.display="none";
-return;
-}
+let e=enemies[i],dx=CX-e.x,dy=CY-e.y,d=Math.hypot(dx,dy);
+e.x+=dx/d*e.v;e.y+=dy/d*e.v;
+
+for(let w of waves){if(Math.abs(d-w.r)<16){enemies.splice(i,1);score+=5;break}}
+if(!enemies[i])continue;
+
+x.fillStyle="#ff4bd8";x.beginPath();x.arc(e.x,e.y,12,0,7);x.fill();
+if(d<30){run=false;menu.style.display="flex";menu.querySelector("p").innerHTML="Game Over - Tap to replay";scoreBox.style.display="none";return}
 }
 requestAnimationFrame(loop);
 }
